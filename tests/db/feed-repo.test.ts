@@ -140,3 +140,18 @@ describe("feed-repo", () => {
     });
   });
 });
+
+describe("refreshFeedItems", () => {
+  beforeEach(() => { vi.clearAllMocks(); });
+
+  it("updates existing items without upserting, so purged items stay gone", async () => {
+    const { refreshFeedItems } = await import("../../src/db/feed-repo.js");
+    await refreshFeedItems([
+      { id: "t-1", source: "telegram", title: "T", body: "B", author: "A", timestamp: new Date("2026-01-01"), metadata: {} },
+    ]);
+    const ops = mockCollection.bulkWrite.mock.calls[0][0];
+    expect(ops[0].updateOne.filter).toEqual({ source: "telegram", id: "t-1" });
+    expect(ops[0].updateOne.upsert).toBe(false);
+    expect(ops[0].updateOne.update.$setOnInsert).toBeUndefined();
+  });
+});

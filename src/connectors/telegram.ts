@@ -54,9 +54,10 @@ export class TelegramConnector implements Connector {
 
   async sync(
     cursor: string | null
-  ): Promise<{ items: FeedItem[]; newCursor: string }> {
+  ): Promise<{ items: FeedItem[]; newCursor: string; refreshed: FeedItem[] }> {
     const client = await this.getClient();
     const allItems: FeedItem[] = [];
+    const allRefreshed: FeedItem[] = [];
     const cursors = parseCursors(cursor);
 
     const targets: { id: string; title: string }[] = [];
@@ -254,14 +255,19 @@ export class TelegramConnector implements Connector {
           } satisfies FeedItem;
         });
 
-        return { chatId: chat.id, items, maxId };
+        // The refresh window is count-based, so in a quiet chat it reaches back past
+        // the purge cutoff; anything at or below the cursor was ingested already.
+        const fresh = items.filter((i) => i.metadata.messageId > chatCursor);
+        const refreshed = items.filter((i) => i.metadata.messageId <= chatCursor);
+        return { chatId: chat.id, items: fresh, refreshed, maxId };
       })
     );
 
     for (const result of results) {
       if (result.status !== "fulfilled") continue;
-      const { chatId, items, maxId } = result.value;
+      const { chatId, items, refreshed, maxId } = result.value;
       allItems.push(...items);
+      allRefreshed.push(...refreshed);
       cursors.set(chatId, maxId);
     }
 
@@ -269,6 +275,7 @@ export class TelegramConnector implements Connector {
     return {
       items: allItems,
       newCursor: serializeCursors(cursors),
+      refreshed: allRefreshed,
     };
   }
 }

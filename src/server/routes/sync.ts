@@ -1,7 +1,7 @@
 // src/server/routes/sync.ts
 import type { FastifyInstance } from "fastify";
 import type { Connector, SourceType } from "../../connectors/types.js";
-import { upsertFeedItems } from "../../db/feed-repo.js";
+import { upsertFeedItems, refreshFeedItems } from "../../db/feed-repo.js";
 import { getDb } from "../../db/client.js";
 
 const CURSORS_COLLECTION = "sync_cursors";
@@ -12,14 +12,15 @@ export async function runSync(connector: Connector): Promise<{ count: number }> 
   const cursorDoc = await cursors.findOne({ source: connector.name });
   const cursor = cursorDoc?.cursor ?? null;
 
-  const { items, newCursor } = await connector.sync(cursor);
+  const { items, newCursor, refreshed = [] } = await connector.sync(cursor);
   const { upserted, modified } = await upsertFeedItems(items);
+  const refreshedCount = await refreshFeedItems(refreshed);
   await cursors.updateOne(
     { source: connector.name },
     { $set: { cursor: newCursor, lastSyncedAt: new Date() } },
     { upsert: true }
   );
-  return { count: upserted + modified };
+  return { count: upserted + modified + refreshedCount };
 }
 
 export function syncRoutes(

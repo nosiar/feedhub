@@ -26,6 +26,21 @@ export async function upsertFeedItems(
   };
 }
 
+export async function refreshFeedItems(items: FeedItem[]): Promise<number> {
+  if (items.length === 0) return 0;
+  const db = await getDb();
+  const result = await db.collection(COLLECTION).bulkWrite(
+    items.map((item) => ({
+      updateOne: {
+        filter: { source: item.source, id: item.id },
+        update: { $set: item },
+        upsert: false,
+      },
+    }))
+  );
+  return result.modifiedCount;
+}
+
 // Pinned and dismissed are mutually exclusive; the guard lives in the filter so a
 // concurrent pin/dismiss can't both win. Returns false when the guard blocked it.
 export async function dismissFeedItem(source: SourceType, id: string): Promise<boolean> {

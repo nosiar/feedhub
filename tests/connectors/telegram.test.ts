@@ -159,3 +159,30 @@ describe("TelegramConnector album grouping", () => {
     expect(mockGetMessages.mock.calls.some((c) => (c[1] as Record<string, unknown>)?.ids)).toBe(false);
   });
 });
+
+describe("TelegramConnector refresh window", () => {
+  function plain(id: number) {
+    return { id, groupedId: undefined, text: `m${id}`, date: 1757571769, media: undefined, sender: { title: "채널" }, replies: undefined };
+  }
+
+  it("returns messages at or below the cursor as refresh-only, never as new items", async () => {
+    mockGetMessages.mockImplementation((_chat: string, opts: Record<string, unknown>) =>
+      Promise.resolve(opts.minId ? [plain(201)] : [plain(201), plain(200), plain(150)])
+    );
+
+    const { items, refreshed, newCursor } = await connector().sync("-100123:200");
+
+    expect(items.map((i) => i.id)).toEqual(["-100123_201"]);
+    expect(refreshed?.map((i) => i.id).sort()).toEqual(["-100123_150", "-100123_200"]);
+    expect(newCursor).toBe("-100123:201");
+  });
+
+  it("treats everything as new on the first sync", async () => {
+    mockGetMessages.mockResolvedValue([plain(2), plain(1)]);
+
+    const { items, refreshed } = await connector().sync(null);
+
+    expect(items).toHaveLength(2);
+    expect(refreshed ?? []).toHaveLength(0);
+  });
+});

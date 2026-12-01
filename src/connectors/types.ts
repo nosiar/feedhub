@@ -28,5 +28,7 @@ export interface SyncCursor {
 
 export interface Connector {
   name: SourceType;
-  sync(cursor: string | null): Promise<{ items: FeedItem[]; newCursor: string }>;
+  // `refreshed` holds already-ingested items re-fetched to pick up edits; they update
+  // an existing doc but never recreate one, so purged items stay gone.
+  sync(cursor: string | null): Promise<{ items: FeedItem[]; newCursor: string; refreshed?: FeedItem[] }>;
 }
