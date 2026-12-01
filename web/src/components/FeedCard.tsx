@@ -256,6 +256,21 @@ function getFileAttachments(item: FeedItem): Attachment[] {
   return isAttachment(one) ? [one] : [];
 }
 
+// KakaoTalk's CDN sends no Content-Disposition, so a direct link saves as
+// "f_<hash>.pdf"; route it through the server to keep the original name.
+function attachmentHref(f: Attachment): string {
+  try {
+    const host = new URL(f.fileUrl).hostname;
+    if (host === "kakaocdn.net" || host.endsWith(".kakaocdn.net")) {
+      const q = new URLSearchParams({ url: f.fileUrl, name: f.fileName, type: f.mimeType });
+      return `/api/kakao/file?${q.toString()}`;
+    }
+  } catch {
+    // relative or malformed URL: use as-is
+  }
+  return f.fileUrl;
+}
+
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -602,7 +617,7 @@ function MessageBody({ item, compact }: { item: FeedItem; compact?: boolean }) {
       {fileAttachments.map((f) => (
         <a
           key={f.fileUrl}
-          href={f.fileUrl}
+          href={attachmentHref(f)}
           target="_blank"
           rel="noopener noreferrer"
           onClick={(e: MouseEvent) => e.stopPropagation()}
