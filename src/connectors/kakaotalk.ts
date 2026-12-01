@@ -282,6 +282,10 @@ export class KakaotalkConnector implements Connector {
     await mapWithConcurrency(allItems, ITEM_CONCURRENCY, (item) => rewriteImagesForItem(item));
 
     allItems.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
-    return { items: allItems, newCursor: maxId };
+    // One cursor covers every chat, so advancing it past a failed chat would
+    // permanently skip that chat's messages up to maxId. Hold it instead; the
+    // surviving chats' items are re-fetched next time and upserted idempotently.
+    const newCursor = failed > 0 ? (cursor ?? "0") : maxId;
+    return { items: allItems, newCursor };
   }
 }

@@ -162,10 +162,12 @@ describe("KakaotalkConnector", () => {
       { id: "chat-1", name: "A" },
       { id: "chat-2", name: "B" },
     ]);
-    const result = await connector.sync(null);
+    const result = await connector.sync("50");
     expect(result.items).toHaveLength(1);
     expect(result.items[0]).toMatchObject({ body: "Hello" });
-    expect(result.newCursor).toBe("100");
+    // The cursor is shared by every chat: advancing it to chat-1's max id would
+    // permanently skip whatever chat-2 received in between, so it must hold.
+    expect(result.newCursor).toBe("50");
     expect(errSpy).toHaveBeenCalledTimes(1);
     errSpy.mockRestore();
   });
