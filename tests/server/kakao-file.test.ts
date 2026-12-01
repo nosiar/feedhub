@@ -63,6 +63,22 @@ describe("GET /api/kakao/file", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("does not follow redirects, which would bypass the host allowlist", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(null, { status: 302, headers: { location: "http://169.254.169.254/" } }),
+    );
+    const res = await app.inject({ method: "GET", url: fileUrl({ url: CDN_URL, name: "a.pdf" }) });
+    expect(fetchMock).toHaveBeenCalledWith(CDN_URL, expect.objectContaining({ redirect: "manual" }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(res.statusCode).toBe(502);
+  });
+
+  it("sets nosniff so the proxied bytes are not reinterpreted", async () => {
+    fetchMock.mockResolvedValue(new Response("x", { status: 200 }));
+    const res = await app.inject({ method: "GET", url: fileUrl({ url: CDN_URL, name: "a.pdf" }) });
+    expect(res.headers["x-content-type-options"]).toBe("nosniff");
+  });
+
   it("passes through an upstream 404 (e.g. expired link)", async () => {
     fetchMock.mockResolvedValue(new Response("nope", { status: 404 }));
     const res = await app.inject({ method: "GET", url: fileUrl({ url: CDN_URL, name: "a.pdf" }) });

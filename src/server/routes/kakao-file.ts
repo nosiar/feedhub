@@ -39,7 +39,8 @@ export function kakaoFileRoutes(app: FastifyInstance): void {
       const timer = setTimeout(() => ctrl.abort(), HEADERS_TIMEOUT_MS);
       let res: Response;
       try {
-        res = await fetch(url, { signal: ctrl.signal });
+        // Don't follow redirects: the target would skip the allowlist check above.
+        res = await fetch(url, { signal: ctrl.signal, redirect: "manual" });
       } catch (err) {
         return reply.status(502).send({ error: `fetch failed: ${(err as Error).message}` });
       } finally {
@@ -53,6 +54,7 @@ export function kakaoFileRoutes(app: FastifyInstance): void {
       reply
         .header("Content-Type", type && MIME_RE.test(type) ? type : "application/octet-stream")
         .header("Content-Disposition", contentDisposition(fileName))
+        .header("X-Content-Type-Options", "nosniff")
         .header("Cache-Control", "private, max-age=3600");
       const len = res.headers.get("content-length");
       if (len) reply.header("Content-Length", len);
